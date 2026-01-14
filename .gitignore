@@ -1,0 +1,28 @@
+# .NET
+bin/
+obj/
+*.user
+*.userosscache
+*.suo
+*.cache
+*.log
+*.vs/
+.ionide/
+
+# Fable
+output/
+.fable/
+*.fs.js
+*.fs.jsx
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Fidelity
+target/
+
+# OS
+.DS_Store
+Thumbs.db
