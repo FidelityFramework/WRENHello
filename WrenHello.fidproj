@@ -1,38 +1,23 @@
 [package]
 name = "WrenHello"
 version = "0.1.0"
-output_kind = "console"
+description = "WREN Stack demo - WebView + Reactive + Embedded + Native"
 
-[desktop]
-# Firefly dual-track build configuration
-frontend_path = "./src/Frontend"
-backend_path = "./src/Backend"
-embed_assets = true
+[compilation]
+target = "cpu"
 
 [dependencies]
-# We list dependencies here for platform context
-platform = { path = "../Fidelity.Platform/Linux_x86_64" }
+platform = { path = "/home/hhh/repos/Fidelity.Platform/CPU/Linux/x86_64/Fidelity.Platform.fidproj" }
+gtk3 = { path = "/home/hhh/repos/Fidelity.Gtk3/CPU/Linux/x86_64/Fidelity.Gtk3.fidproj" }
+webkit = { path = "/home/hhh/repos/Fidelity.WebKit/CPU/Linux/x86_64/Fidelity.Webkit2gtk.fidproj" }
+gobject = { path = "/home/hhh/repos/Fidelity.GObject/CPU/Linux/x86_64/Fidelity.Gobject.fidproj" }
 
 [build]
 sources = [
-    # 1. Platform Foundation (types)
-    "../Fidelity.Platform/Linux_x86_64/Types.fs",
-
-    # 2. Platform Bindings - GTK + WebKitGTK conduits
-    # The "Bindings." prefix signals to FNCS these are platform bindings
-    "../Fidelity.Platform/Linux_x86_64/Bindings/GTKConduits.fs",
-
-    # 3. High-level WebView API
-    "../Fidelity.Platform/Linux_x86_64/Bindings/WebViewAPI.fs",
-
-    # 4. Application Entry Point
     "src/Backend/Main.fs"
 ]
+output = "WrenHello"
+output_kind = "console"
 
-[compilation]
-target = "x86_64-unknown-linux-gnu"
-memory_model = "stack_only"
-
-# Link against GTK and WebKitGTK (dynamically)
 [link]
 libraries = ["gtk-3", "webkit2gtk-4.1", "gobject-2.0", "glib-2.0"]

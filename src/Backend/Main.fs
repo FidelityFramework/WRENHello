@@ -1,12 +1,20 @@
 namespace WrenHello.Backend
 
-open Fidelity.Platform
+open Fidelity.Gtk3.Init.Api
+open Fidelity.Gtk3.Window.Api
+open Fidelity.Gtk3.Container.Api
+open Fidelity.Gtk3.Widget.Api
+open Fidelity.Gtk3.Main.Api
+open Fidelity.Webkit2gtk.Web.Api
+open Fidelity.Webkit2gtk.Settings.Api
+open Fidelity.Gobject.Core.Api
+open Fidelity.Libc.DynamicLink.Api
 
 /// WREN Stack Demo Application
 ///
 /// Architecture:
-/// 1. Native F# backend (this code, compiled via Firefly)
-/// 2. GTK window with WebKitGTK widget (dynamically loaded)
+/// 1. Native Clef backend (this code, compiled via Composer)
+/// 2. GTK window with WebKitGTK widget (Farscape-generated bindings)
 /// 3. Frontend loads in the WebView
 /// 4. Communication via WebSocket + BAREWire (future)
 module Main =
@@ -14,16 +22,31 @@ module Main =
     [<EntryPoint>]
     let main _ =
         // Initialize GTK
-        WebView.initGTK ()
+        gtk_init None None
 
-        // Create WebView window
-        let wv = WebView.create "WREN Hello World" 1024 768
+        // Create GTK window (GTK_WINDOW_TOPLEVEL = 0)
+        let window = gtk_window_new (int32 0)
+        gtk_window_set_title window "WREN Hello World".Pointer
+        gtk_window_set_default_size window (int32 1024) (int32 768)
 
-        // Load initial HTML content
-        // In the full WREN stack, this would:
-        // 1. Load the Partas.Solid compiled frontend
-        // 2. Frontend connects to WebSocket server
-        // 3. BAREWire handles typed communication
+        // Create WebKit widget
+        let webview = webkit_web_view_new ()
+
+        // Enable developer tools
+        let settings = webkit_web_view_get_settings webview
+        webkit_settings_set_enable_developer_extras settings (int32 1)
+
+        // Add WebView to window
+        gtk_container_add window webview
+
+        // Connect "destroy" signal → gtk_main_quit so closing the window exits the app
+        let quitHandler = dlsym None "gtk_main_quit".Pointer
+        match quitHandler with
+        | Ok handler ->
+            g_signal_connect_data window "destroy".Pointer handler 0n 0n (int32 0) |> ignore
+        | Error _ -> ()
+
+        // Load HTML content
         let html = """
 <!DOCTYPE html>
 <html>
@@ -61,7 +84,7 @@ module Main =
         <p>WebView + Reactive + Embedded + Native</p>
         <div class="stack">
             <div>Frontend: Partas.Solid → JavaScript</div>
-            <div>Backend: F# → Firefly → Native Binary</div>
+            <div>Backend: Clef → Composer → Native Binary</div>
             <div>Bridge: WebSocket + BAREWire</div>
         </div>
     </div>
@@ -69,10 +92,10 @@ module Main =
 </html>
 """
 
-        WebView.loadHtml wv html
+        webkit_web_view_load_html webview html.Pointer None
 
-        // Run GTK main loop (blocks until window closes)
-        WebView.run wv
+        // Show window and run GTK main loop (blocks until window closes)
+        gtk_widget_show_all window
+        gtk_main ()
 
         0
-
