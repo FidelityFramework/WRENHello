@@ -148,7 +148,10 @@ npm run build          # = fable → vite → weld
 # Backend track (step 4)
 composer compile WrenHello.fidproj
 
-# Run it
+# Run it — right-click → Inspect Element → Console shows every bridge
+# hop with its wire payload. (Attaching the inspector makes the system
+# JavaScriptCore print harmless "NeedDebuggerBreak trap" lines to the
+# terminal; append 2>/dev/null for a quiet launch.)
 ./targets/WrenHello
 ```
 

@@ -178,7 +178,10 @@ let main _ =
     gtk_window_set_title (Some window) (Some "WREN Hello".Pointer)
     gtkWindowSetDefaultSize (Some window) 1024 768
 
-    // Enable the inspector (right-click -> Inspect Element) for demos
+    // Inspector always available (right-click -> Inspect Element) — the
+    // Console tab is the demo's bridge trace. Attaching it makes the
+    // system JavaScriptCore print "NeedDebuggerBreak trap" diagnostics to
+    // the launching terminal; harmless (silence with `2>/dev/null`).
     let settings = webkitGetSettings (Some webview)
     webkitSetEnableDeveloperExtras settings 1
 
