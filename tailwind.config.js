@@ -14,17 +14,19 @@ export default {
     themes: [
       {
         light: {
-          "primary": "#469c95",           // Brand teal
+          "primary": "#a85b18",           // Brand rust (dominant on the site)
           "primary-content": "#ffffff",
-          "secondary": "#0065b2",         // Brand blue
+          "secondary": "#f58220",         // Brand orange
           "secondary-content": "#ffffff",
-          "accent": "#f58220",            // Brand orange
+          "accent": "#009d91",            // Teal — highlight only
           "accent-content": "#ffffff",
           "neutral": "#323232",           // Brand dark gray
           "neutral-content": "#eaeaea",
-          "base-100": "#ffffff",
-          "base-200": "#f5f5f5",
-          "base-300": "#e5e5e5",
+          // Subdued off-white ramp (not full white — softer on the eyes,
+          // closer to the remembered braidpoint light treatment)
+          "base-100": "#ebedf0",
+          "base-200": "#e0e2e7",
+          "base-300": "#d3d6dd",
           "base-content": "#323232",
           "info": "#009bab",              // Brand teal variant
           "info-content": "#ffffff",
@@ -32,15 +34,15 @@ export default {
           "success-content": "#ffffff",
           "warning": "#f58220",           // Brand orange
           "warning-content": "#ffffff",
-          "error": "#ef4444",
+          "error": "#be350e",             // Logo red-rust
           "error-content": "#ffffff",
         },
         dark: {
-          "primary": "#007067",           // Deeper teal for dark mode
-          "primary-content": "#eaeaea",
-          "secondary": "#3b8ed0",         // Lighter blue for dark mode
-          "secondary-content": "#1a1a1a",
-          "accent": "#f58220",            // Brand orange (same)
+          "primary": "#f58220",           // Brand orange pops on dark
+          "primary-content": "#1a1a1a",
+          "secondary": "#a85b18",         // Brand rust
+          "secondary-content": "#eaeaea",
+          "accent": "#00b4a6",            // Teal — highlight only
           "accent-content": "#1a1a1a",
           "neutral": "#2a2a2a",           // Neutral dark gray
           "neutral-content": "#eaeaea",
@@ -54,7 +56,7 @@ export default {
           "success-content": "#1a1a1a",
           "warning": "#f58220",           // Brand orange
           "warning-content": "#1a1a1a",
-          "error": "#f87171",
+          "error": "#e2593a",             // Lifted red-rust for dark
           "error-content": "#1a1a1a",
         },
       },

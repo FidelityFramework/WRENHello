@@ -68,7 +68,8 @@ let App () =
             div(class' = "card w-[28rem] bg-base-200 shadow-xl") {
                 div(class' = "card-body items-center text-center") {
                     h2(class' = "card-title text-primary text-3xl") { "WREN Stack" }
-                    p(class' = "opacity-80") { "WebView + Reactive + Embedded + Native" }
+                    // Teal is the highlight color — one accent line, no more
+                    p(class' = "text-accent font-semibold") { "WebView + Reactive + Embedded + Native" }
 
                     div(class' = "font-mono text-xs bg-base-300 rounded-box p-4 mt-2 text-left leading-relaxed") {
                         div() { "Frontend: Partas.Solid → Fable → JavaScript" }
