@@ -109,10 +109,6 @@ let private jscValueToString (value: option<nativeint>) : option<nativeint> =
 /// GTK main loop, so this never blocks the handler.
 let pushEvent (webview: nativeint) (ev: Event) : unit =
     let payload = Codec.encodeEvent ev
-    // Echo the native side of the hop to stdout (launch from a terminal
-    // to watch this half of the conversation; the UI half logs to the
-    // WebView inspector console).
-    Console.writeln (String.concat2 "wren → UI: " payload)
     let js = String.concat2 (String.concat2 "window.wrenDispatch('" payload) "')"
     webkitEvaluateJavascript (Some webview) (Some js.Pointer)
         (int64 (String.length js)) None None None 0n 0n
@@ -125,7 +121,6 @@ let onWrenMessage (manager: nativeint) (jsResult: nativeint) (userData: nativein
     match jscValueToString (webkitJsResultGetJsValue (Some jsResult)) with
     | None -> ()
     | Some payload ->
-        Console.writeln "wren ← UI: command received"
         let handles = NativePtr.ofNativeInt<nativeint> userData
         let counter = NativePtr.ofNativeInt<int64> userData
         let webview = NativePtr.get handles 0

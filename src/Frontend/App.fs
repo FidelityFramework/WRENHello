@@ -108,15 +108,7 @@ let App () =
                     div(class' = "card-actions mt-3") {
                         button(class' = "btn btn-ghost btn-sm", onClick = fun _ -> dispatch Reset) { "Reset" }
                     }
-                    p(class' = "text-xs opacity-60 mt-2") {
-                        "The sum lives in the native binary — every click round-trips the bridge."
-                    }
                 }
             }
-        }
-
-        // 3. Status bar
-        div(class' = "p-1 bg-base-300 text-[10px] text-center opacity-50") {
-            "Partas.Solid UI • native Clef backend • welded by Fable + Composer"
         }
     }
