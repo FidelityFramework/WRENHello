@@ -1,64 +1,104 @@
-namespace WrenHello.Frontend
+/// WREN Stack demo — the UI, in Partas.Solid (SolidJS via Fable).
+/// Everything visible is rendered by the system WebView; every action below
+/// round-trips through the native Clef backend via the shared protocol.
+module WrenHello.Frontend.App
 
 open Partas.Solid
-open WrenHello.Shared
-open Fidelity.WebView.Fable
+open WrenHello.Shared.Protocol
+open WrenHello.Frontend
 
 [<SolidComponent>]
 let App () =
-    let codec = WindowCommandCodec() :> IBARECodec<WindowCommand>
+    // The counter's source of truth is the NATIVE side; this signal only
+    // mirrors the last CounterChanged event the backend pushed.
+    let total, setTotal = createSignal 0
 
-    let sendCommand action =
-        let cmd = { Action = action }
-        // Call the native handler registered as "WindowControl"
-        // Note: Using a placeholder for the actual BAREWire-over-WebView logic
-        Fable.ipc.call("WindowControl", "Base64_Encoded_BAREWire_Payload") |> ignore
+    Interop.setDispatch (fun payload ->
+        match Codec.decodeEvent payload with
+        | Some (CounterChanged t) -> setTotal t
+        | Some Acknowledged -> ()
+        | None -> ())
 
-    // Standard Desktop UI Layout using DaisyUI
+    let send (cmd: Command) = Interop.postMessage (Codec.encodeCommand cmd)
+
+    // Theme is pure frontend state — a signal flip, no bridge round-trip.
+    // (Contrast with the counter below, whose truth lives in the binary.)
+    // Palette + persistence pattern lifted from braidpoint-site.
+    let initialDark = Interop.getSavedTheme () <> "light"
+    let dark, setDark = createSignal initialDark
+    Interop.setTheme (if initialDark then "dark" else "light")
+    let toggleTheme () =
+        let next = not (dark ())
+        setDark next
+        let name = if next then "dark" else "light"
+        Interop.setTheme name
+        Interop.saveTheme name
+
     div(class' = "flex flex-col h-screen bg-base-100 text-base-content") {
-        
-        // 1. Top Application Bar (Standard Conventions)
+
+        // 1. Top application bar with native window controls
         div(class' = "navbar bg-base-300 min-h-10 px-4 border-b border-base-content/10") {
             div(class' = "flex-1") {
-                span(class' = "text-sm font-bold uppercase tracking-widest opacity-70") { "WREN Hello World" }
+                span(class' = "text-sm font-bold uppercase tracking-widest opacity-70") {
+                    "WREN Hello"
+                }
             }
             div(class' = "flex-none gap-2") {
-                // Window Controls
                 button(
                     class' = "btn btn-ghost btn-xs btn-circle",
-                    onClick = fun _ -> sendCommand Restore
-                ) { "\u25FB" } // Restore icon
-                
+                    onClick = fun _ -> toggleTheme ()
+                ) { if dark () then "☀" else "🌙" }
                 button(
                     class' = "btn btn-ghost btn-xs btn-circle",
-                    onClick = fun _ -> sendCommand Maximize
-                ) { "\u25B2" } // Maximize icon
-                
+                    onClick = fun _ -> send Restore
+                ) { "◻" }
+                button(
+                    class' = "btn btn-ghost btn-xs btn-circle",
+                    onClick = fun _ -> send Maximize
+                ) { "▲" }
                 button(
                     class' = "btn btn-error btn-xs btn-circle text-error-content",
-                    onClick = fun _ -> sendCommand Close
-                ) { "\u2715" } // Close icon
+                    onClick = fun _ -> send Close
+                ) { "✕" }
             }
         }
 
-        // 2. Main Content
+        // 2. Main content
         div(class' = "flex-1 flex items-center justify-center") {
-            div(class' = "card w-96 bg-base-200 shadow-xl") {
+            div(class' = "card w-[28rem] bg-base-200 shadow-xl") {
                 div(class' = "card-body items-center text-center") {
-                    h2(class' = "card-title text-primary") { "Native Fusion Success!" }
-                    p() { "This UI is rendered by WebKit but controlled by F# Native." }
-                    div(class' = "card-actions mt-4") {
-                        button(
-                            class' = "btn btn-primary",
-                            onClick = fun _ -> sendCommand Close
-                        ) { "Close Application" }
+                    h2(class' = "card-title text-primary text-3xl") { "WREN Stack" }
+                    p(class' = "opacity-80") { "WebView + Reactive + Embedded + Native" }
+
+                    div(class' = "font-mono text-xs bg-base-300 rounded-box p-4 mt-2 text-left leading-relaxed") {
+                        div() { "Frontend: Partas.Solid → Fable → JavaScript" }
+                        div() { "Backend: Clef → Composer → Native Binary" }
+                        div() { "Bridge: Typed commands over WebKit messages" }
+                    }
+
+                    // The counter: state lives in the native binary; every
+                    // click sends a Command and the display follows the Event.
+                    div(class' = "text-5xl font-bold tabular-nums my-4") {
+                        $"{total ()}"
+                    }
+                    div(class' = "flex gap-2 justify-center") {
+                        button(class' = "btn", onClick = fun _ -> send (Adjust -5)) { "−5" }
+                        button(class' = "btn", onClick = fun _ -> send (Adjust -1)) { "−1" }
+                        button(class' = "btn btn-primary", onClick = fun _ -> send (Adjust 1)) { "+1" }
+                        button(class' = "btn btn-primary", onClick = fun _ -> send (Adjust 5)) { "+5" }
+                    }
+                    div(class' = "card-actions mt-3") {
+                        button(class' = "btn btn-ghost btn-sm", onClick = fun _ -> send Reset) { "Reset" }
+                    }
+                    p(class' = "text-xs opacity-60 mt-2") {
+                        "The sum lives in the native binary — every click round-trips the bridge."
                     }
                 }
             }
         }
 
-        // 3. Status Bar
+        // 3. Status bar
         div(class' = "p-1 bg-base-300 text-[10px] text-center opacity-50") {
-            "Powered by Firefly + Fable + BAREWire"
+            "Partas.Solid UI • native Clef backend • welded by Fable + Composer"
         }
     }

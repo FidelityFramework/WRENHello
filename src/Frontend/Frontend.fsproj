@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <RootNamespace>WrenHello.Frontend</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Shared protocol: the same file Composer compiles into the native binary -->
+    <Compile Include="../Shared/Protocol.fs" />
+    <Compile Include="Interop.fs" />
+    <Compile Include="Codec.fs" />
+    <Compile Include="App.fs" />
+    <Compile Include="Main.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Partas.Solid" Version="2.1.3" />
+  </ItemGroup>
+
+</Project>

@@ -4,9 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WREN Hello</title>
+    <!-- No-flash backgrounds (lifted from braidpoint-site head.html) -->
+    <style>
+        html { background-color: #ffffff; }
+        html[data-theme="dark"] { background-color: #1a1a1a; }
+        body { background-color: inherit; }
+    </style>
+    <link rel="stylesheet" href="./src/Frontend/styles.css">
 </head>
 <body>
     <div id="app"></div>
-    <script type="module" src="./src/Frontend/App.fs"></script>
+    <script type="module" src="./output/Main.fs.jsx"></script>
 </body>
 </html>

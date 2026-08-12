@@ -1,0 +1,158 @@
+# Composer/Farscape findings from the WrenHello bring-up (2026-08-11)
+
+WrenHello is the first application to exercise custom DUs, string building,
+shared protocol types, and GObject-signal callbacks through Composer —
+surface that HelloWayland deliberately engineered around. Bringing it up
+end-to-end surfaced the findings below. Each was worked around **inside
+WrenHello only** (no compiler or binding-repo changes); every workaround is
+comment-tagged at its site with the reason and its remove-when condition.
+
+Toolchain: `composer` 0.0.2+291b9d7 (global dotnet tool), Arch Linux,
+webkit2gtk-4.1. Final result: clean build in ~6.3 s, working binary.
+
+---
+
+## 1. PSG type-checking does not scale to the full Farscape binding sets
+
+The dependency bisect (trivial `main`, one binding project added at a time):
+
+| Dependency set | PSG type-check |
+|---|---|
+| Fidelity.Platform + Fidelity.Libc | 3 s |
+| + Fidelity.Gobject (18 sources) | 17 s |
+| + Fidelity.Gtk3 (~406 sources) | never finishes (>7 min, killed) |
+
+Even the **unchanged March 2026 Main.fs** (which compiled in seconds then)
+now stalls, so this is purely the post-regeneration binding volume. All
+transitive dependency sources are type-checked on every compile
+(`SourceResolver.getAllSourcesInOrder`), and cost grows superlinearly.
+
+**Workaround:** `WrenHello.fidproj` lists only the ~11 GTK3 binding files
+actually consumed as direct project sources (precedent: the original
+`WrenHello.fidproj.backup`). Type-check drops to ~2-4 s.
+
+**Note:** `Fidelity.Gtk3.fidproj` also lists some sources twice (e.g.
+Window) — dedup would help regardless.
+
+## 2. Farscape `*Api` errno wrappers do not compile (`describe` unresolved)
+
+Every `Fidelity.Libc` Api wrapper (IO, Memory, Socket, Process, FileStat,
+String, DynamicLink) begins:
+
+```fsharp
+open Fidelity.Libc.Errno
+open Fidelity.Libc.Errno.Errno
+let captureErrno () : string =
+    describe (NativePtr.read (NativePtr.ofNativeInt (__errno_location ())))
+```
+
+CCS reports `FS0001: The value or constructor 'describe' is not defined` in
+all seven files — resolution through the nested-module open fails. The
+errors are demoted to `info … [unreachable]` unless the module becomes
+reachable.
+
+**Sub-finding (reachability semantics):** `open Fidelity.Libc.DynamicLink`
+(the *raw* module) pulled the broken *child* module `DynamicLink.Api` into
+reachability and made its error fatal, while fully-qualified calls
+(`Fidelity.Libc.DynamicLink.dlsym …`) left it unreachable. Main.fs
+therefore uses qualified calls for DynamicLink and Memory.
+
+**Fix belongs in:** the Farscape generator (qualify as `Errno.describe`, or
+emit a single open), not hand-edits to generated files.
+
+## 3. Enum and typedef types in generated signatures do not lower
+
+`NativeType.TError: Unknown type: GConnectFlags` (then `GtkWindowType`,
+`gint`, `gboolean` in turn) during MiddleEnd→BackEnd lowering, for any
+*reachable* generated function whose signature mentions them. Type-checking
+accepts them; lowering does not.
+
+**Workaround:** app-local `[<FidelityExtern>]` declarations with scalar
+types (`int` where C has an enum/typedef) — ABI-identical, the documented
+HelloWayland pattern (`src/Gpu/Fill.clef`). See the extern block at the top
+of `src/Backend/Main.fs`.
+
+## 4. Cross-module `let` VALUE bindings do not lower; `[<Literal>]` does
+
+```text
+[ERROR] Binding 'indexHtml': Value not yet witnessed (non-entry binding without SSA)
+[ERROR] FieldGet: Struct value not yet witnessed (field 'Pointer')
+```
+
+A plain `let indexHtml = "…"` in `EmbeddedAssets` referenced from `Main`
+fails BackEnd witnessing. Marking it `[<Literal>]` inlines the constant at
+the use site and works — matching what Composer's own
+`docs/WebView_Build_Integration.md` prescribes for the weld.
+
+**Positive result:** a 38.7 KiB `[<Literal>]` string lands in `.rodata` and
+loads into the WebView without issue.
+
+## 5. Nested DU patterns are unsupported
+
+`Error: Unsupported tuple element pattern in DU payload` for
+`| Some (Adjust delta) -> …`. Flattening to two sequential single-level
+matches compiles. (The DU also moved from a named payload `Adjust of
+delta: int` to positional `Adjust of int` in the same change, so the named
+variant is not independently exonerated.)
+
+## 6. If-expressions in argument position do not lower
+
+`[ERROR] IfThenElse: Node … not yet witnessed` for
+`Some (Adjust (if isNeg then -value else value))`. Statement-if mutating a
+local, then using the local, works (`src/Backend/Codec.fs`).
+
+## 7. Single-case DU matches emit malformed MLIR
+
+A `match` over a **one-case** DU emits its case body with the `scf.if`
+wrapper elided but the region terminator kept, producing either
+
+```mlir
+scf.yield %v39 : memref<?xi8>
+func.return %v52 : memref<?xi8>   // %v52 never defined
+```
+
+(value-position match) or a bare orphan `scf.yield` (statement-position
+match into a mutable). `mlir-opt` rejects both. Multi-case matches lower
+correctly (samples 05/08/09 shapes).
+
+**Workaround:** `Event` gained a second case (`Acknowledged`) — which is
+also better protocol design (every command now gets a response). If a
+protocol legitimately has one event, this bug forces a phantom case.
+
+## 8. Extern library attribute names become `-l` flags verbatim
+
+`clang failed: /usr/bin/ld: cannot find -lwebkit2gtk` — the Farscape
+attribute is `[<FidelityExtern("webkit2gtk", …)>]` but the soname is
+`libwebkit2gtk-4.1.so`. Note `PlatformBindingResolution.fs` (~line 174)
+says non-`"c"` externs should be dlopen'd at runtime and *not* linked,
+while the link line clearly received `-lwebkit2gtk` — the two mechanisms
+disagree somewhere.
+
+**Workaround:** all WebKit calls are app-local externs in `Main.fs` with
+soname-accurate names (`webkit2gtk-4.1`; `javascriptcoregtk-4.1` for the
+two `jsc_*` calls, which live in a separate library that ld does not
+resolve transitively). The WebKit binding sources are not compiled at all.
+
+## 9. Positive results proven by the working binary
+
+- `-rdynamic` + dotted-name export works exactly as designed:
+  `dlsym(RTLD_DEFAULT, "WrenHello.Backend.Main.onWrenMessage")` resolves a
+  top-level Clef function and GObject `script-message-received::wren`
+  invokes it — the HelloWayland listener pattern transfers cleanly to
+  GObject signals.
+- DUs pass between Clef functions as by-value `memref<9xi8>`; the shared
+  `Protocol.fs` compiles unmodified under both Fable and Composer.
+- `String.concat2` + `Format.int` + `Parse`-style byte loops, malloc'd
+  state slots with dual typed views (`NativePtr.ofNativeInt<nativeint>` /
+  `<int64>`), and nested option-match fallthrough chains all lower and run.
+- Full pipeline: FrontEnd ~2 s, MiddleEnd ~4 s, MLIRLower + link < 0.5 s.
+
+## Also fixed/pinned along the way (frontend track)
+
+- Published `Partas.Solid.FablePlugin` 2.1.3 is ABI-bound to
+  `Fable.AST 5.0.0-beta.2`: Fable CLI **5.0.0-alpha.14** is required
+  (newer CLIs throw MethodNotFound on `Fable.AST.Fable.Ident..ctor`).
+  Pinned in `.config/dotnet-tools.json`, same as the Partas.Solid repo.
+- `dotnet fable` needs an `.fsproj`; `src/Frontend/Frontend.fsproj` +
+  `vite-plugin-singlefile` + `scripts/weld.js` now form the working weld
+  (`npm run build`).

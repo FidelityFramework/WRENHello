@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+// Themes lifted directly from braidpoint-site (hugo/tailwind.config.js):
+// brand teal/blue/orange over neutral surfaces, one light + one dark.
 export default {
   content: [
     "./src/Frontend/**/*.{fs,js,jsx,ts,tsx}",
@@ -9,6 +11,56 @@ export default {
   },
   plugins: [require("daisyui")],
   daisyui: {
-    themes: ["dark", "light", "cupcake"],
+    themes: [
+      {
+        light: {
+          "primary": "#469c95",           // Brand teal
+          "primary-content": "#ffffff",
+          "secondary": "#0065b2",         // Brand blue
+          "secondary-content": "#ffffff",
+          "accent": "#f58220",            // Brand orange
+          "accent-content": "#ffffff",
+          "neutral": "#323232",           // Brand dark gray
+          "neutral-content": "#eaeaea",
+          "base-100": "#ffffff",
+          "base-200": "#f5f5f5",
+          "base-300": "#e5e5e5",
+          "base-content": "#323232",
+          "info": "#009bab",              // Brand teal variant
+          "info-content": "#ffffff",
+          "success": "#22c55e",
+          "success-content": "#ffffff",
+          "warning": "#f58220",           // Brand orange
+          "warning-content": "#ffffff",
+          "error": "#ef4444",
+          "error-content": "#ffffff",
+        },
+        dark: {
+          "primary": "#007067",           // Deeper teal for dark mode
+          "primary-content": "#eaeaea",
+          "secondary": "#3b8ed0",         // Lighter blue for dark mode
+          "secondary-content": "#1a1a1a",
+          "accent": "#f58220",            // Brand orange (same)
+          "accent-content": "#1a1a1a",
+          "neutral": "#2a2a2a",           // Neutral dark gray
+          "neutral-content": "#eaeaea",
+          "base-100": "#1a1a1a",          // Neutral dark background
+          "base-200": "#242424",          // Slightly lighter
+          "base-300": "#2e2e2e",          // Card backgrounds
+          "base-content": "#eaeaea",      // Brand light gray text
+          "info": "#00b4a6",              // Lighter teal
+          "info-content": "#1a1a1a",
+          "success": "#4ade80",
+          "success-content": "#1a1a1a",
+          "warning": "#f58220",           // Brand orange
+          "warning-content": "#1a1a1a",
+          "error": "#f87171",
+          "error-content": "#1a1a1a",
+        },
+      },
+    ],
+    // data-theme on <html> is the single authority (same rationale as the
+    // braidpoint-site config): no prefers-color-scheme auto-theming.
+    darkTheme: false,
   },
 }

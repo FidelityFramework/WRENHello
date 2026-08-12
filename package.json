@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "fable": "dotnet fable src/Frontend --exclude Partas.Solid.FablePlugin --noCache -o output -e .fs.jsx",
-    "build": "npm run fable && vite build"
+    "bundle": "vite build",
+    "weld": "node scripts/weld.js",
+    "build": "npm run fable && npm run bundle && npm run weld",
+    "dev": "vite"
   },
   "dependencies": {
     "solid-js": "^1.8.0",
@@ -13,6 +16,7 @@
   "devDependencies": {
     "vite": "^5.0.0",
     "vite-plugin-solid": "^2.8.0",
+    "vite-plugin-singlefile": "^2.0.0",
     "tailwindcss": "^3.4.0",
     "postcss": "^8.4.0",
     "autoprefixer": "^10.4.0"
