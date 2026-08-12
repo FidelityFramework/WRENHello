@@ -9,17 +9,32 @@ open WrenHello.Frontend
 
 [<SolidComponent>]
 let App () =
-    // The counter's source of truth is the NATIVE side; this signal only
-    // mirrors the last CounterChanged event the backend pushed.
+    // ── Model ────────────────────────────────────────────────────────────
+    // The Elmish conceit, stretched across the process boundary: these
+    // signals are the model, but the counter's source of truth is the
+    // NATIVE side — the binary is the update function.
     let total, setTotal = createSignal 0
+
+    // ── Update ───────────────────────────────────────────────────────────
+    // dispatch sends a Command across the bridge; the native update runs;
+    // an Event comes back and folds into the model. Each hop is echoed to
+    // the WebView console (right-click → Inspect Element → Console) with
+    // its wire payload, so the round-trip is visible in the inspector.
+    let dispatch (cmd: Command) =
+        let wire = Codec.encodeCommand cmd
+        Interop.consoleLog $"→ {wire}  ·  %A{cmd}"
+        Interop.postMessage wire
 
     Interop.setDispatch (fun payload ->
         match Codec.decodeEvent payload with
-        | Some (CounterChanged t) -> setTotal t
-        | Some Acknowledged -> ()
-        | None -> ())
+        | Some ev ->
+            Interop.consoleLog $"← {payload}  ·  %A{ev}"
+            match ev with
+            | CounterChanged t -> setTotal t
+            | Acknowledged -> ()
+        | None -> Interop.consoleLog $"← {payload}  ·  (undecodable)")
 
-    let send (cmd: Command) = Interop.postMessage (Codec.encodeCommand cmd)
+    Interop.consoleLog "· welded UI awake from .rodata — bridge ready"
 
     // Theme is pure frontend state — a signal flip, no bridge round-trip.
     // (Contrast with the counter below, whose truth lives in the binary.)
@@ -50,15 +65,15 @@ let App () =
                 ) { if dark () then "☀" else "🌙" }
                 button(
                     class' = "btn btn-ghost btn-xs btn-circle",
-                    onClick = fun _ -> send Restore
+                    onClick = fun _ -> dispatch Restore
                 ) { "◻" }
                 button(
                     class' = "btn btn-ghost btn-xs btn-circle",
-                    onClick = fun _ -> send Maximize
+                    onClick = fun _ -> dispatch Maximize
                 ) { "▲" }
                 button(
                     class' = "btn btn-error btn-xs btn-circle text-error-content",
-                    onClick = fun _ -> send Close
+                    onClick = fun _ -> dispatch Close
                 ) { "✕" }
             }
         }
@@ -71,10 +86,12 @@ let App () =
                     // Teal is the highlight color — one accent line, no more
                     p(class' = "text-accent font-semibold") { "WebView + Reactive + Embedded + Native" }
 
+                    // The stack triptych states the WREN architecture (the
+                    // interim bridge transport is documented in the README).
                     div(class' = "font-mono text-xs bg-base-300 rounded-box p-4 mt-2 text-left leading-relaxed") {
-                        div() { "Frontend: Partas.Solid → Fable → JavaScript" }
+                        div() { "Frontend: Partas.Solid → Fable → SolidJS" }
                         div() { "Backend: Clef → Composer → Native Binary" }
-                        div() { "Bridge: Typed commands over WebKit messages" }
+                        div() { "Bridge: Signals → BAREWire → WebSocket" }
                     }
 
                     // The counter: state lives in the native binary; every
@@ -83,13 +100,13 @@ let App () =
                         $"{total ()}"
                     }
                     div(class' = "flex gap-2 justify-center") {
-                        button(class' = "btn", onClick = fun _ -> send (Adjust -5)) { "−5" }
-                        button(class' = "btn", onClick = fun _ -> send (Adjust -1)) { "−1" }
-                        button(class' = "btn btn-primary", onClick = fun _ -> send (Adjust 1)) { "+1" }
-                        button(class' = "btn btn-primary", onClick = fun _ -> send (Adjust 5)) { "+5" }
+                        button(class' = "btn", onClick = fun _ -> dispatch (Adjust -5)) { "−5" }
+                        button(class' = "btn", onClick = fun _ -> dispatch (Adjust -1)) { "−1" }
+                        button(class' = "btn btn-primary", onClick = fun _ -> dispatch (Adjust 1)) { "+1" }
+                        button(class' = "btn btn-primary", onClick = fun _ -> dispatch (Adjust 5)) { "+5" }
                     }
                     div(class' = "card-actions mt-3") {
-                        button(class' = "btn btn-ghost btn-sm", onClick = fun _ -> send Reset) { "Reset" }
+                        button(class' = "btn btn-ghost btn-sm", onClick = fun _ -> dispatch Reset) { "Reset" }
                     }
                     p(class' = "text-xs opacity-60 mt-2") {
                         "The sum lives in the native binary — every click round-trips the bridge."

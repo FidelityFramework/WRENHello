@@ -25,3 +25,7 @@ let getSavedTheme () : string = jsNative
 
 [<Emit("(function(){try{localStorage.setItem('theme', $0)}catch(e){}})()")>]
 let saveTheme (name: string) : unit = jsNative
+
+/// Bridge hop tracing, visible in the WebView inspector's Console tab.
+[<Emit("console.log($0)")>]
+let consoleLog (line: string) : unit = jsNative

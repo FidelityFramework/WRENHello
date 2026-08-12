@@ -92,8 +92,13 @@ type Event =
     | CounterChanged of total: int
 ```
 
-Transport today is the WebView's script-message channel, carrying a compact
-ASCII encoding of those types:
+The in-app splash states the target architecture — **Signals → BAREWire →
+WebSocket**: reactive signal changes serialized as fully-packed BAREWire
+binary (a common compile-time contract, no tagged memory, no field names
+on the wire) flowing over a localhost WebSocket. That is the WREN bridge
+as designed. The *interim* transport, until BAREWire's encoder/decoder
+compile under both Fable and Composer, is the WebView's script-message
+channel carrying a compact ASCII encoding of the same shared types:
 
 - **UI → native**: `window.webkit.messageHandlers.wren.postMessage(...)`
   raises `script-message-received::wren`; the handler is a top-level Clef

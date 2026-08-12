@@ -133,7 +133,22 @@ soname-accurate names (`webkit2gtk-4.1`; `javascriptcoregtk-4.1` for the
 two `jsc_*` calls, which live in a separate library that ld does not
 resolve transitively). The WebKit binding sources are not compiled at all.
 
-## 9. Positive results proven by the working binary
+## 9. Computed memref strings are not reliably NUL-terminated at `.Pointer`
+
+Observed at runtime: passing a `String.concat2`-built string's `.Pointer`
+to `webkit_web_view_run_javascript` (which reads to NUL) intermittently
+executed trailing garbage from adjacent memory — the page reported
+`SyntaxError: Unexpected identifier 'nt_idle'` (a fragment of a
+neighboring symbol) and those events were silently lost. Clef strings are
+length-carried memrefs; a NUL terminator after the content is not
+guaranteed. **Workaround:** prefer C APIs that take an explicit length
+(`webkit_web_view_evaluate_javascript` with `gssize length`); when only a
+NUL-reading API exists, the terminator must be appended explicitly.
+Literal strings did not exhibit the problem in this app (the embedded
+HTML and signal names worked via NUL-reading APIs), so this may be
+specific to concat-produced heap strings.
+
+## 10. Positive results proven by the working binary
 
 - `-rdynamic` + dotted-name export works exactly as designed:
   `dlsym(RTLD_DEFAULT, "WrenHello.Backend.Main.onWrenMessage")` resolves a

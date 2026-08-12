@@ -84,10 +84,16 @@ let private webkitLoadHtml (webView: option<nativeint>) (content: option<nativep
                            (baseUri: option<nativeptr<byte>>) : unit =
     NativeDefault.zeroed ()
 
-[<FidelityExtern("webkit2gtk-4.1", "webkit_web_view_run_javascript")>]
-let private webkitRunJavascript (webView: option<nativeint>) (script: option<nativeptr<byte>>)
-                                (cancellable: option<nativeint>) (callback: nativeint)
-                                (userData: nativeint) : unit =
+// evaluate_javascript (not run_javascript): it takes an EXPLICIT length,
+// which matters — Clef memref strings are length-carried, not reliably
+// NUL-terminated, and run_javascript reading to NUL intermittently picked
+// up trailing garbage (SyntaxError in the page, lost events).
+[<FidelityExtern("webkit2gtk-4.1", "webkit_web_view_evaluate_javascript")>]
+let private webkitEvaluateJavascript (webView: option<nativeint>) (script: option<nativeptr<byte>>)
+                                     (length: int64) (worldName: option<nativeptr<byte>>)
+                                     (sourceUri: option<nativeptr<byte>>)
+                                     (cancellable: option<nativeint>) (callback: nativeint)
+                                     (userData: nativeint) : unit =
     NativeDefault.zeroed ()
 
 [<FidelityExtern("webkit2gtk-4.1", "webkit_javascript_result_get_js_value")>]
@@ -103,8 +109,13 @@ let private jscValueToString (value: option<nativeint>) : option<nativeint> =
 /// GTK main loop, so this never blocks the handler.
 let pushEvent (webview: nativeint) (ev: Event) : unit =
     let payload = Codec.encodeEvent ev
+    // Echo the native side of the hop to stdout (launch from a terminal
+    // to watch this half of the conversation; the UI half logs to the
+    // WebView inspector console).
+    Console.writeln (String.concat2 "wren → UI: " payload)
     let js = String.concat2 (String.concat2 "window.wrenDispatch('" payload) "')"
-    webkitRunJavascript (Some webview) (Some js.Pointer) None 0n 0n
+    webkitEvaluateJavascript (Some webview) (Some js.Pointer)
+        (int64 (String.length js)) None None None 0n 0n
 
 /// Handler for script-message-received::wren.
 /// C signature: void (*)(WebKitUserContentManager*, WebKitJavascriptResult*, gpointer).
@@ -114,6 +125,7 @@ let onWrenMessage (manager: nativeint) (jsResult: nativeint) (userData: nativein
     match jscValueToString (webkitJsResultGetJsValue (Some jsResult)) with
     | None -> ()
     | Some payload ->
+        Console.writeln "wren ← UI: command received"
         let handles = NativePtr.ofNativeInt<nativeint> userData
         let counter = NativePtr.ofNativeInt<int64> userData
         let webview = NativePtr.get handles 0
