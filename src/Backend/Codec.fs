@@ -7,10 +7,6 @@ module WrenHello.Backend.Codec
 
 open WrenHello.Shared.Protocol
 
-/// Capacity of the command buffer, terminator included.
-[<Literal>]
-let MaxPayload = 64
-
 /// Largest counter magnitude the protocol carries.
 [<Literal>]
 let MaxTotal = 999999999
@@ -25,22 +21,29 @@ let bound (value: int) : int =
 /// malformed payload decodes to None and is ignored by the handler.
 /// Tags: 'A' 65, 'R' 82, 'X' 88, 'M' 77, 'U' 85; '|' 124, '-' 45, digits 48..57.
 let decodeCommand (bytes: int array) (count: int) : option<Command> =
-    if count < 1 then None
+    if count < 1 || count > Array.length bytes then None
     else
     let tag = Array.get bytes 0
-    if tag = 65 then
+    if tag = 65 && count >= 3 && Array.get bytes 1 = 124 then
         let mutable pos = 2
         let mutable negative = false
-        if count > 2 && Array.get bytes 2 = 45 then
+        if Array.get bytes pos = 45 then
             negative <- true
-            pos <- 3
-        let mutable value = 0
-        while pos < count && value < 99999999
-              && Array.get bytes pos >= 48 && Array.get bytes pos <= 57 do
-            value <- value * 10 + (Array.get bytes pos - 48)
             pos <- pos + 1
-        if negative then value <- 0 - value
-        Some (Adjust value)
+        let firstDigit = pos
+        let mutable value = 0
+        let mutable valid = pos < count
+        while valid && pos < count do
+            let digit = Array.get bytes pos
+            if digit < 48 || digit > 57 || value > 99999999 then
+                valid <- false
+            else
+                value <- value * 10 + (digit - 48)
+                pos <- pos + 1
+        if not valid || pos = firstDigit then None
+        elif negative then Some (Adjust (0 - value))
+        else Some (Adjust value)
+    elif count <> 1 then None
     elif tag = 82 then Some Reset
     elif tag = 88 then Some Close
     elif tag = 77 then Some Maximize

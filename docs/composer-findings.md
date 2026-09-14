@@ -111,5 +111,15 @@ Toolchain: Composer built from the current tree (`0.0.2+e8cd06e`, the numeric mo
 - Findings 5, 6 and 7 stand as written; the code keeps single-level matches, statement-ifs and the two-case `Event`.
 - Finding 9 stands; `webkit_web_view_evaluate_javascript` is still called with the explicit length.
 - Finding 10's `dlsym` pattern is retired: each signal is connected through the package's generated bridge (`connectUserContentManagerScriptMessageReceived`, `connectWidgetDestroy`), whose listener records and callback descriptors Farscape reads from GObject introspection data; the handler is a module function supplied through `FnPtr.ofFunction`.
-- New: `Format.int` resolves as an intrinsic but is not provided natively; `Codec.fs` formats the counter itself. Range notes (CCS8011) are informational; the counter is clamped to ±999,999,999.
-- New: generated function-pointer parameters are never nullable, so `evaluate_javascript` receives a no-op completion callback and each connection a no-op destroy notify.
+- `Format.int` is an ordinary library binding in `Fidelity.Platform/Environments/Linux/x86_64/Format.clef`. That unmigrated package does not compile under the numeric model and is outside WrenHello's dependencies; `Codec.fs` formats the bounded counter. Range notes (CCS8011) are informational; the counter is clamped to ±999,999,999.
+- The September compiler rejects optional function-pointer extern arguments. The FFI specification nevertheless requires `Option<FnPtr<_>>` for nullable callback slots; this is an unresolved specification/implementation discrepancy. A nonnull callback uses a declared native entry. Null never becomes an interior callback input.
+
+## Closed-handler landing (2026-09-14)
+
+The application now consumes `Fidelity.WebKit.Desktop`. Closed callback specialization uses a binding-owned `ClosedCallbackDescriptor` factory plus the native field's `CallbackDescriptor`. It accepts immutable closed module handlers, preserves the native entry ABI, and exposes only copied bytes and a count to the command handler. The implementation does not allocate captured environments or introduce a callback registry. The desktop binding retains and releases native evaluation resources and retires message dispatch before destruction.
+
+The integration required compiler fixes for saturated inline calls: definition-site scope, declared argument types, fresh generic annotations, and exactly-once eager argument evaluation. Those are compiler semantics, not application adaptations. The compiler's closed-callback regression suite and a native argument-order witness cover them.
+
+A separate mutable scalar record-field defect was observed while probing registration state: a field initialized to `0` selected byte storage, but assigning a native 64-bit signal id emitted an `i64` store into `memref<1xi8>`, rejected by `mlir-opt`. The probe's failing IR was `/tmp/composer-998365/output.target.mlir:2119`. This remains a compiler finding. The desktop binding represents absence with `option<int>` and clears it before disconnection; its compiled native lifecycle gate exercises the resulting representation. No width-named source type or native-address cast is used.
+
+The native UI gate in `tests/native-ui` compiles the actual project dependency graph and exercises the actual embedded frontend, including malformed and oversized messages and commands queued behind close. The scalar/void callback ABI gate lives in Farscape's `tests/native-callbacks`.
