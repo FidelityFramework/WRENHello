@@ -1,43 +1,73 @@
 /// Native-side codec for the shared protocol.
 ///
-/// Decodes commands straight from the NUL-terminated C string the WebKit
-/// script-message handler hands us (no intermediate string allocation),
-/// and encodes events with the Fidelity.Platform Format intrinsics.
-/// The wire format is documented in Shared/Protocol.fs.
+/// Commands arrive as the bytes of the script-message string, copied into a
+/// bounded buffer by the handler; events leave as text for the page. The wire
+/// format is documented in Shared/Protocol.fs.
 module WrenHello.Backend.Codec
 
 open WrenHello.Shared.Protocol
 
-/// Parse a command payload from a NUL-terminated C string pointer; a stray
-/// or malformed payload decodes to None and is ignored by the handler.
-let decodeCommand (payload: nativeint) : option<Command> =
-    let p = NativePtr.ofNativeInt<byte> payload
-    let tag = int (NativePtr.get p 0)
-    if tag = int 'A' then
-        // "A|<int>" — hand-rolled decimal parse so negatives work
+/// Capacity of the command buffer, terminator included.
+[<Literal>]
+let MaxPayload = 64
+
+/// Largest counter magnitude the protocol carries.
+[<Literal>]
+let MaxTotal = 999999999
+
+/// The value clamped to [-MaxTotal, MaxTotal].
+let bound (value: int) : int =
+    if value > MaxTotal then MaxTotal
+    elif value < 0 - MaxTotal then 0 - MaxTotal
+    else value
+
+/// Parse a command from the first `count` bytes of its UTF-8 text; a stray or
+/// malformed payload decodes to None and is ignored by the handler.
+/// Tags: 'A' 65, 'R' 82, 'X' 88, 'M' 77, 'U' 85; '|' 124, '-' 45, digits 48..57.
+let decodeCommand (bytes: int array) (count: int) : option<Command> =
+    if count < 1 then None
+    else
+    let tag = Array.get bytes 0
+    if tag = 65 then
         let mutable pos = 2
-        let mutable isNeg = false
-        if int (NativePtr.get p pos) = int '-' then
-            isNeg <- true
-            pos <- pos + 1
+        let mutable negative = false
+        if count > 2 && Array.get bytes 2 = 45 then
+            negative <- true
+            pos <- 3
         let mutable value = 0
-        let mutable c = int (NativePtr.get p pos)
-        while c >= int '0' && c <= int '9' do
-            value <- value * 10 + (c - int '0')
+        while pos < count && value < 99999999
+              && Array.get bytes pos >= 48 && Array.get bytes pos <= 57 do
+            value <- value * 10 + (Array.get bytes pos - 48)
             pos <- pos + 1
-            c <- int (NativePtr.get p pos)
-        // Statement-if, not a nested if-expression: expression-position
-        // conditionals inside constructor arguments don't lower yet.
-        if isNeg then value <- 0 - value
+        if negative then value <- 0 - value
         Some (Adjust value)
-    elif tag = int 'R' then Some Reset
-    elif tag = int 'X' then Some Close
-    elif tag = int 'M' then Some Maximize
-    elif tag = int 'U' then Some Restore
+    elif tag = 82 then Some Reset
+    elif tag = 88 then Some Close
+    elif tag = 77 then Some Maximize
+    elif tag = 85 then Some Restore
     else None
+
+let private digit (d: int) : string =
+    if d = 0 then "0" elif d = 1 then "1" elif d = 2 then "2" elif d = 3 then "3"
+    elif d = 4 then "4" elif d = 5 then "5" elif d = 6 then "6" elif d = 7 then "7"
+    elif d = 8 then "8" else "9"
+
+/// Decimal text of a value within [-MaxTotal, MaxTotal].
+let private decimal (value: int) : string =
+    let magnitude = if value < 0 then 0 - value else value
+    if magnitude = 0 then "0"
+    else
+    let mutable rest = magnitude
+    let mutable text = ""
+    let mutable places = 0
+    while rest > 0 && places < 10 do
+        text <- String.concat2 (digit (rest % 10)) text
+        rest <- rest / 10
+        places <- places + 1
+    if value < 0 then String.concat2 "-" text else text
 
 /// Encode an event for the UI: "E|<total>" or "K".
 let encodeEvent (ev: Event) : string =
     match ev with
-    | CounterChanged total -> String.concat2 "E|" (Format.int total)
+    | CounterChanged total -> String.concat2 "E|" (decimal (bound total))
     | Acknowledged -> "K"

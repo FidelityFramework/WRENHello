@@ -98,3 +98,18 @@ Observed at runtime: passing a `String.concat2`-built string's `.Pointer` to `we
 
 - Published `Partas.Solid.FablePlugin` 2.1.3 is ABI-bound to `Fable.AST 5.0.0-beta.2`: Fable CLI **5.0.0-alpha.14** is required (newer CLIs throw MethodNotFound on `Fable.AST.Fable.Ident..ctor`). Pinned in `.config/dotnet-tools.json`, same as the Partas.Solid repo.
 - `dotnet fable` needs an `.fsproj`; `src/Frontend/Frontend.fsproj` + `vite-plugin-singlefile` + `scripts/weld.js` now form the working weld (`npm run build`).
+
+---
+
+## 2026-09-14: the numeric model and the typed native bindings
+
+Toolchain: Composer built from the current tree (`0.0.2+e8cd06e`, the numeric model), Farscape from the current tree, webkit2gtk-4.1. WrenHello 0.3.0 compiles and runs.
+
+- Findings 1, 3 and 8 are closed by regeneration: the backend depends on `Fidelity.Gtk3.Native`, `Fidelity.GObject.Native` and `Fidelity.WebKit.Native`, narrow packages generated from `*.native.pilot.toml` profiles that type-check in seconds; enum and typedef parameters are `int` with declared widths; the pilots' `library` names are the sonames.
+- Finding 2 no longer applies: the Libc package is not a dependency.
+- Finding 4 stands: `EmbeddedAssets.IndexHtml` remains a `[<Literal>]`. Its size is now governed by the platform description. The default Linux profile budgets one page of `.rodata`, so WrenHello selects `Fidelity.Platform/Profiles/Linux_x86_64_WrenHello` (32 pages).
+- Findings 5, 6 and 7 stand as written; the code keeps single-level matches, statement-ifs and the two-case `Event`.
+- Finding 9 stands; `webkit_web_view_evaluate_javascript` is still called with the explicit length.
+- Finding 10's `dlsym` pattern is retired: each signal is connected through the package's generated bridge (`connectUserContentManagerScriptMessageReceived`, `connectWidgetDestroy`), whose listener records and callback descriptors Farscape reads from GObject introspection data; the handler is a module function supplied through `FnPtr.ofFunction`.
+- New: `Format.int` resolves as an intrinsic but is not provided natively; `Codec.fs` formats the counter itself. Range notes (CCS8011) are informational; the counter is clamped to ±999,999,999.
+- New: generated function-pointer parameters are never nullable, so `evaluate_javascript` receives a no-op completion callback and each connection a no-op destroy notify.
