@@ -28,7 +28,7 @@ code compiled by Composer.
 │  Frontend (Face)      │  Backend (Brain)        │
 │  ──────────────────   │  ────────────────────   │
 │  Partas.Solid         │  Native Clef code       │
-│  Fable → JavaScript   │  Composer → MLIR → LLVM │
+│  Fable → JSX → Solid  │  Composer → MLIR → LLVM │
 │  DaisyUI + Tailwind   │  Direct syscalls        │
 ├─────────────────────────────────────────────────┤
 │   Shared typed protocol over the WebView bridge │
@@ -124,12 +124,28 @@ There is no `composer build` orchestration yet, so the dual-track build is
 scripted:
 
 1. **Fable**: `src/Frontend/**.fs` (+ shared `Protocol.fs`) → `output/*.fs.jsx`
-2. **Vite**: bundle + Tailwind purge + `vite-plugin-singlefile` →
-   one self-contained `dist/index.html` (scripts, styles, assets inlined)
+2. **Solid through Vite**: `vite-plugin-solid` invokes Babel with
+   `babel-preset-solid` to turn JSX into DOM/reactive JavaScript; Vite,
+   Tailwind and `vite-plugin-singlefile` produce one self-contained
+   `dist/index.html` (scripts, styles, assets inlined)
 3. **Weld** (`scripts/weld.js`): freeze that HTML into
    `src/Backend/EmbeddedAssets.fs` as a triple-quoted literal
 4. **Composer**: compile shared + backend sources → native binary; the UI
    lands in the binary's read-only data and wakes straight from memory
+
+### Future Clef frontend
+
+This demo already exercises the downstream JSX toolchain. A future Clef
+frontend could replace the Fable producer with Composer’s JavaScript/JSX
+lowering and reuse Solid, Vite and the weld. That lowering and JSIR’s
+native JSX bridge are proposed work; current Partas.Solid uses F# and a
+Fable plugin. See [Composer’s toolchain design](../Composer/docs/javascript-targeting/10_jsx_and_webview_toolchain.md).
+
+The current bundle is one HTML document, with dynamic imports inlined and
+CSS splitting disabled. Several source pages could share a persistent
+shell, but routing and transitions are application work. Multiple HTML
+entries or floating native WebViews would need an asset collection and
+explicit window/state lifetimes beyond this demo’s single-file weld.
 
 ## Prerequisites
 
@@ -187,11 +203,11 @@ with Vite's dev server (bridge calls are no-ops in a plain browser).
 
 - [The WREN Stack Blog Post](https://clef-lang.com/blog/wren-stack/) - Full architectural deep-dive
 - [Clef](https://clef-lang.com) - The language
-- [Partas.Solid](https://github.com/speakeztech/Partas.Solid) - Clef bindings for SolidJS
+- [Partas.Solid](https://github.com/speakeztech/Partas.Solid) - F# bindings and Fable compilation support for SolidJS
 - [Composer](https://github.com/FidelityFramework/Composer) - Clef to native compiler via MLIR/LLVM
 - [BAREWire](https://github.com/FidelityFramework/BAREWire) - Binary serialization framework
 - [DaisyUI](https://daisyui.com/) - Tailwind CSS component library
 
 ## Native acceptance
 
-Run `python3 tests/native-ui/run.py` in a graphical session after building the current sibling Composer checkout. The gate compiles the actual dependency graph in a fresh directory, adds automation to the actual embedded page, checks real button actions and displayed totals, rejects malformed and oversized commands, and tests close followed by queued commands. It retains logs outside the repository. See [the gate README](tests/native-ui/README.md) for options and compositor checks.
+Run `python3 tests/native-ui/run.py` in a graphical session after building the current sibling Composer checkout. For frontend changes, run `npm run build` first: the gate uses the existing embedded page and does not rerun Fable, Vite or the weld. The gate compiles the actual dependency graph in a fresh directory, adds automation to the actual embedded page, checks real button actions and displayed totals, rejects malformed and oversized commands, and tests close followed by queued commands. It retains logs outside the repository. See [the gate README](tests/native-ui/README.md) for options and compositor checks.
