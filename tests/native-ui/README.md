@@ -1,6 +1,8 @@
-# Native UI acceptance
+# Native UI acceptance for the original WREN demo
 
-Run `python3 tests/native-ui/run.py` from WrenHello in a live Linux desktop session. Python 3.11 or later, .NET, the native GTK/WebKit libraries and a current sibling Composer Debug build are required. Use `--composer /path/to/Composer.dll` to select another compiler build; the global `composer` command is not used.
+This harness expects the older .NET-hosted Composer and the F# sources in [WrenHello.fidproj](../../WrenHello.fidproj). The self-hosted `clef` executable cannot be substituted for `Composer.dll`.
+
+Run `python3 tests/native-ui/run.py` from WrenHello in a live Linux desktop session. Python 3.11 or later, .NET, the native GTK/WebKit libraries and a compatible historical Composer Debug build are required. Use `--composer /path/to/Composer.dll` to select another compiler build; the global `composer` command is not used.
 
 The runner reads the actual `WrenHello.fidproj`, keeps its dependency graph and compiler/link settings, and compiles a fresh executable in a temporary directory. All application sources and dependency packages come from that project. Only temporary copies of `EmbeddedAssets.fs` and `Main.fs` change: the first adds JavaScript automation to the actual embedded Fable bundle, and the second adds the lifecycle checks below and asserts that the native counter equals 1 after the application retires. Source and compiler hashes accompany the result. No repository source, package, binary or log is rewritten by the runner.
 

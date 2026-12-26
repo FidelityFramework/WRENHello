@@ -1,23 +1,14 @@
 # WREN Hello
 
-The reference application for the **WREN Stack** — a lightweight desktop
-architecture that fuses web UI technologies with native Clef code.
+This WREN desktop example combines a Fable frontend with an earlier Composer native backend. Its [manifest](WrenHello.fidproj) lists F# files for the shared protocol and backend. Reproducing the complete example requires a compatible historical compiler and bindings.
+
+The frontend still uses .NET for Fable. The self-hosted [Clef toolchain](https://clef-lang.com/docs/guides/) takes `.clef` implementation files. For the Clef window API, see [Fidelity.WebKit](https://forge.brdpt.dev/FidelityFramework/Fidelity.WebKit).
 
 ## What is the WREN Stack?
 
 **W**ebView + **R**eactive + **E**mbedded + **N**ative
 
-The WREN Stack eliminates the bloat of Electron by using the operating
-system's native WebView (WebKitGTK on Linux, WebView2 on Windows, WKWebView
-on macOS) as a rendering surface while running application logic as native
-code compiled by Composer.
-
-| Aspect | Electron | WREN Stack |
-|--------|----------|------------|
-| Binary Size | 150-300 MB | 2-10 MB |
-| Memory Usage | 100-200 MB | 10-30 MB |
-| Cold Start | 2-5 seconds | 50-200 ms |
-| Browser Engine | Bundled Chromium | System WebView |
+The original Linux demo uses WebKitGTK to render the interface. Composer compiled its backend into a native executable. The frontend and backend share messages through the WebView.
 
 ## Architecture
 
@@ -27,9 +18,9 @@ code compiled by Composer.
 ├─────────────────────────────────────────────────┤
 │  Frontend (Face)      │  Backend (Brain)        │
 │  ──────────────────   │  ────────────────────   │
-│  Partas.Solid         │  Native Clef code       │
+│  Partas.Solid         │  Native counter logic   │
 │  Fable → JSX → Solid  │  Composer → MLIR → LLVM │
-│  DaisyUI + Tailwind   │  Direct syscalls        │
+│  DaisyUI + Tailwind   │  GTK and WebKitGTK      │
 ├─────────────────────────────────────────────────┤
 │   Shared typed protocol over the WebView bridge │
 │   (today: WebKit script messages;               │
@@ -77,8 +68,7 @@ WrenHello/
 
 ## The Bridge
 
-Both sides compile [`src/Shared/Protocol.fs`](src/Shared/Protocol.fs) — the
-message vocabulary is defined once:
+The original builds shared [`src/Shared/Protocol.fs`](src/Shared/Protocol.fs), which defines the message vocabulary.
 
 ```fsharp
 type Command =
@@ -139,7 +129,7 @@ This demo already exercises the downstream JSX toolchain. A future Clef
 frontend could replace the Fable producer with Composer’s JavaScript/JSX
 lowering and reuse Solid, Vite and the weld. That lowering and JSIR’s
 native JSX bridge are proposed work; current Partas.Solid uses F# and a
-Fable plugin. See [Composer’s toolchain design](../Composer/docs/javascript-targeting/10_jsx_and_webview_toolchain.md).
+Fable plugin.
 
 The current bundle is one HTML document, with dynamic imports inlined and
 CSS splitting disabled. Several source pages could share a persistent
@@ -147,35 +137,35 @@ shell, but routing and transitions are application work. Multiple HTML
 entries or floating native WebViews would need an asset collection and
 explicit window/state lifetimes beyond this demo’s single-file weld.
 
-## Prerequisites
+## Prerequisites for the original demo
 
 - [.NET SDK](https://dotnet.microsoft.com/download) (for Fable compilation)
 - [Node.js](https://nodejs.org/) (for Vite and frontend dependencies)
 - [Composer](https://github.com/FidelityFramework/Composer) (for Clef
-  compilation; the numeric-model compiler, September 2026 or later)
+  compilation with the September 2026 numeric model and support for the shared F# sources)
 - GTK3 and WebKitGTK 4.1 (on Linux), plus the Fidelity binding and platform
   projects referenced by `WrenHello.fidproj`
 
-## Building
+## Build the frontend
 
 ```bash
 # Frontend track (steps 1-3 of the weld)
 dotnet tool restore
 npm install
 npm run build          # = fable → vite → weld
-
-# Backend track (step 4)
-dotnet ~/repos/Composer/src/bin/Debug/net10.0/Composer.dll compile WrenHello.fidproj
-
-# Run it — right-click → Inspect Element → Console shows every bridge
-# hop with its wire payload. (Attaching the inspector makes the system
-# JavaScriptCore print harmless "NeedDebuggerBreak trap" lines to the
-# terminal; append 2>/dev/null for a quiet launch.)
-./targets/WrenHello
 ```
 
 For UI iteration without the native side, `npm run dev` serves the frontend
 with Vite's dev server (bridge calls are no-ops in a plain browser).
+
+## Original backend build
+
+With a compatible historical toolchain and the frontend assets in place, the original demo used the following commands. The `--composer` option in the [UI tests](tests/native-ui/README.md) also expects the older assembly.
+
+```sh
+dotnet /path/to/Composer.dll compile WrenHello.fidproj
+./targets/WrenHello
+```
 
 ## Toolchain notes
 
@@ -185,7 +175,7 @@ with Vite's dev server (bridge calls are no-ops in a plain browser).
   Run `dotnet tool restore` once; `dotnet fable` inside the repo then
   resolves the pinned version, and a globally installed Fable is
   unaffected elsewhere.
-- **Linking** lists the native libraries in the fidproj's `[link]` section.
+- **Linking** lists the native libraries in the binding manifests' `[link]` sections.
 - **The bindings are the typed native packages** `Fidelity.Gtk3.Native`,
   `Fidelity.GObject.Native` and `Fidelity.WebKit.Native`, generated by
   Farscape from the `*.native.pilot.toml` profiles in those repositories:
@@ -208,6 +198,6 @@ with Vite's dev server (bridge calls are no-ops in a plain browser).
 - [BAREWire](https://github.com/FidelityFramework/BAREWire) - Binary serialization framework
 - [DaisyUI](https://daisyui.com/) - Tailwind CSS component library
 
-## Native acceptance
+## Historical native acceptance
 
-Run `python3 tests/native-ui/run.py` in a graphical session after building the current sibling Composer checkout. For frontend changes, run `npm run build` first: the gate uses the existing embedded page and does not rerun Fable, Vite or the weld. The gate compiles the actual dependency graph in a fresh directory, adds automation to the actual embedded page, checks real button actions and displayed totals, rejects malformed and oversized commands, and tests close followed by queued commands. It retains logs outside the repository. See [the gate README](tests/native-ui/README.md) for options and compositor checks.
+Run `python3 tests/native-ui/run.py` in a graphical session with the matching .NET-hosted Composer build. For frontend changes, run `npm run build` first: the gate uses the existing embedded page and does not rerun Fable, Vite or the weld. The gate compiles the actual dependency graph in a fresh directory, adds automation to the actual embedded page, checks real button actions and displayed totals, rejects malformed and oversized commands, and tests close followed by queued commands. It retains logs outside the repository. See [the gate README](tests/native-ui/README.md) for options and compositor checks.
