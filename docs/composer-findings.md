@@ -12,7 +12,7 @@ The dependency bisect (trivial `main`, one binding project added at a time):
 
 | Dependency set | PSG type-check |
 |---|---|
-| Fidelity.Platform + Fidelity.Libc | 3 s |
+| Platform + Libc | 3 s |
 | + Fidelity.Gobject (18 sources) | 17 s |
 | + Fidelity.Gtk3 (~406 sources) | never finishes (>7 min, killed) |
 
@@ -24,18 +24,18 @@ Even the **unchanged March 2026 Main.fs** (which compiled in seconds then) now s
 
 ## 2. Farscape `*Api` errno wrappers do not compile (`describe` unresolved)
 
-Every `Fidelity.Libc` Api wrapper (IO, Memory, Socket, Process, FileStat, String, DynamicLink) begins:
+Every `Libc` Api wrapper (IO, Memory, Socket, Process, FileStat, String, DynamicLink) begins:
 
 ```fsharp
-open Fidelity.Libc.Errno
-open Fidelity.Libc.Errno.Errno
+open Libc.Errno
+open Libc.Errno.Errno
 let captureErrno () : string =
     describe (NativePtr.read (NativePtr.ofNativeInt (__errno_location ())))
 ```
 
 CCS reports `FS0001: The value or constructor 'describe' is not defined` in all seven files — resolution through the nested-module open fails. The errors are demoted to `info … [unreachable]` unless the module becomes reachable.
 
-**Sub-finding (reachability semantics):** `open Fidelity.Libc.DynamicLink` (the *raw* module) pulled the broken *child* module `DynamicLink.Api` into reachability and made its error fatal, while fully-qualified calls (`Fidelity.Libc.DynamicLink.dlsym …`) left it unreachable. Main.fs therefore uses qualified calls for DynamicLink and Memory.
+**Sub-finding (reachability semantics):** `open Libc.DynamicLink` (the *raw* module) pulled the broken *child* module `DynamicLink.Api` into reachability and made its error fatal, while fully-qualified calls (`Libc.DynamicLink.dlsym …`) left it unreachable. Main.fs therefore uses qualified calls for DynamicLink and Memory.
 
 **Fix belongs in:** the Farscape generator (qualify as `Errno.describe`, or emit a single open), not hand-edits to generated files.
 
@@ -107,11 +107,11 @@ Toolchain: Composer built from the current tree (`0.0.2+e8cd06e`, the numeric mo
 
 - Findings 1, 3 and 8 are closed by regeneration: the backend depends on `Fidelity.Gtk3.Native`, `Fidelity.GObject.Native` and `Fidelity.WebKit.Native`, narrow packages generated from `*.native.pilot.toml` profiles that type-check in seconds; enum and typedef parameters are `int` with declared widths; the pilots' `library` names are the sonames.
 - Finding 2 no longer applies: the Libc package is not a dependency.
-- Finding 4 stands: `EmbeddedAssets.IndexHtml` remains a `[<Literal>]`. Its size is now governed by the platform description. The default Linux profile budgets one page of `.rodata`, so WrenHello selects `Fidelity.Platform/Profiles/Linux_x86_64_WrenHello` (32 pages).
+- Finding 4 stands: `EmbeddedAssets.IndexHtml` remains a `[<Literal>]`. Its size is now governed by the platform description. The default Linux profile budgets one page of `.rodata`, so WrenHello selects `Platform/Profiles/Linux_x86_64_WrenHello` (32 pages).
 - Findings 5, 6 and 7 stand as written; the code keeps single-level matches, statement-ifs and the two-case `Event`.
 - Finding 9 stands; `webkit_web_view_evaluate_javascript` is still called with the explicit length.
 - Finding 10's `dlsym` pattern is retired: each signal is connected through the package's generated bridge (`connectUserContentManagerScriptMessageReceived`, `connectWidgetDestroy`), whose listener records and callback descriptors Farscape reads from GObject introspection data; the handler is a module function supplied through `FnPtr.ofFunction`.
-- `Format.int` is an ordinary library binding in `Fidelity.Platform/Environments/Linux/x86_64/Format.clef`. That unmigrated package does not compile under the numeric model and is outside WrenHello's dependencies; `Codec.fs` formats the bounded counter. Range notes (CCS8011) are informational; the counter is clamped to ±999,999,999.
+- `Format.int` is an ordinary library binding in `Platform/Environments/Linux/x86_64/Format.clef`. That unmigrated package does not compile under the numeric model and is outside WrenHello's dependencies; `Codec.fs` formats the bounded counter. Range notes (CCS8011) are informational; the counter is clamped to ±999,999,999.
 - The September compiler rejects optional function-pointer extern arguments. The FFI specification nevertheless requires `Option<FnPtr<_>>` for nullable callback slots; this is an unresolved specification/implementation discrepancy. A nonnull callback uses a declared native entry. Null never becomes an interior callback input.
 
 ## Closed-handler landing (2026-09-14)

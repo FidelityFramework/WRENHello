@@ -18,7 +18,7 @@ arch = "x86_64"
 word_size = 64
 
 [dependencies]
-platform = { path = "../Fidelity.Platform/Profiles/Linux_x86_64_WrenHello/Fidelity.Platform.fidproj" }
+platform = { path = "../Platform/Profiles/Linux_x86_64_WrenHello/Platform.fidproj" }
 desktop = { path = "../Fidelity.WebKit/CPU/Linux/x86_64/Fidelity.WebKit.Desktop.fidproj" }
 
 [build]

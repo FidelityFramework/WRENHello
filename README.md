@@ -104,7 +104,7 @@ The codecs are deliberately per-side module functions
 compiler's proven surface. When BAREWire's encoder/decoder compile under
 both Fable and Composer, the transport swaps to binary frames (roadmap:
 over a localhost WebSocket — the RFC 6455 protocol lives in
-Fidelity.Platform's `Protocols/WebSocket/` sources, with the Linux socket
+Platform's `Protocols/WebSocket/` sources, with the Linux socket
 server beside it in `Environments/Linux/x86_64/WebSocket/`) without touching
 `Protocol.fs`, the UI, or the handler logic.
 
@@ -184,7 +184,7 @@ dotnet /path/to/Composer.dll compile WrenHello.fidproj
   the packages' generated bridges, read from GObject introspection data, so
   the backend declares no C boundary of its own.
 - **The platform selection is WrenHello's own profile**
-  (`Fidelity.Platform/Profiles/Linux_x86_64_WrenHello`): the default Linux
+  (`Platform/Profiles/Linux_x86_64_WrenHello`): the default Linux
   budgets with a 32-page constant section for the embedded UI bundle.
   See [`docs/composer-findings.md`](docs/composer-findings.md) for the
   bring-up findings and their current status.
